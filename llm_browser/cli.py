@@ -35,9 +35,9 @@ def parse_args(args: Optional[List[str]] = None) -> argparse.Namespace:
     server_parser = subparsers.add_parser("server", help="Run the MCP server")
     server_parser.add_argument(
         "--transport",
-        choices=["stdio", "http"],
+        choices=["stdio", "streamable-http", "http"],
         default="stdio",
-        help="Transport to use for MCP server (default: stdio)",
+        help="Transport to use for MCP server (default: stdio, http aliases streamable-http)",
     )
     server_parser.add_argument("--db-path", help="Custom path for the database")
     server_parser.add_argument(
@@ -146,7 +146,7 @@ def main(args: Optional[List[str]] = None) -> int:
                     return 0
             
             # Recreate the database
-            server.db._initialize_database()
+            server.db.reset()
             print("Database has been reset successfully.")
             return 0
 

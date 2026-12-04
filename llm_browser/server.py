@@ -2,10 +2,11 @@
 MCP server implementation for LLM Browser.
 """
 
+import sys
 from typing import Optional
 
 import httpx
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 
 from llm_browser.config import BrowserConfig
 from llm_browser.models import Database
@@ -32,7 +33,7 @@ class BrowserServer:
         """
         self.config = config or BrowserConfig()
         self.db = Database(self.config.db_path)
-        self.mcp = FastMCP("web_browser")
+        self.mcp = MCPServer("web_browser")
 
         # Register MCP tools
         self._register_tools()
@@ -40,7 +41,7 @@ class BrowserServer:
     def _register_tools(self) -> None:
         """Register all MCP tools."""
 
-        @self.mcp.tool()
+        @self.mcp.tool(structured_output=False)
         async def browse_url(
             url: str,
             grep_pattern: Optional[str] = None,
@@ -48,10 +49,10 @@ class BrowserServer:
             invert_match: bool = False,
             show_line_numbers: bool = False,
             whole_words: bool = False,
-            prefer_raw: bool = None,
-            include_navigation: bool = None,
-            content_priority: str = None,
-            github_raw_only: bool = None,
+            prefer_raw: bool | None = None,
+            include_navigation: bool | None = None,
+            content_priority: str | None = None,
+            github_raw_only: bool | None = None,
         ) -> str:
             """
             Fetch a webpage and convert it to markdown with advanced content filtering options.
@@ -221,7 +222,7 @@ class BrowserServer:
 
             return f"### Content from {url} (source: {source})\n\n{content}"
 
-        @self.mcp.tool()
+        @self.mcp.tool(structured_output=False)
         async def search_cached_content(
             grep_pattern: str,
             context_lines: int = 0,
@@ -291,7 +292,7 @@ class BrowserServer:
             else:
                 return f"No content matching '{grep_pattern}' found in the cache."
 
-        @self.mcp.tool()
+        @self.mcp.tool(structured_output=False)
         def clear_cache() -> str:
             """
             Clear the entire web browsing cache.
@@ -302,7 +303,7 @@ class BrowserServer:
             count = self.db.clear_cache()
             return f"Cache cleared successfully. {count} entries removed."
 
-        @self.mcp.tool()
+        @self.mcp.tool(structured_output=False)
         def get_cache_stats() -> str:
             """
             Get statistics about the cache.
@@ -366,7 +367,7 @@ Cache Statistics:
                 response.raise_for_status()
                 return response.text
         except Exception as e:
-            print(f"Error fetching {url}: {e}")
+            print(f"Error fetching {url}: {e}", file=sys.stderr)
             return None
 
     def run(self, transport: str = "stdio") -> None:
@@ -374,9 +375,10 @@ Cache Statistics:
         Run the MCP server.
 
         Args:
-            transport: Transport to use ('stdio' or 'http')
+            transport: "stdio" or "streamable-http". "http" is an alias.
         """
-        self.mcp.run(transport=transport)
+        sdk_transport = "streamable-http" if transport == "http" else transport
+        self.mcp.run(transport=sdk_transport)
 
 
 def create_server(config: Optional[BrowserConfig] = None) -> BrowserServer:

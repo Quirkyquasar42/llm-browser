@@ -6,8 +6,7 @@ import time
 from typing import Optional, Dict, Any
 
 from sqlalchemy import create_engine, Column, String, Integer, Text, select, func
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 Base = declarative_base()
 
@@ -37,9 +36,6 @@ class Database:
         """
         Initialize the database handler.
         
-        Note: Each time you update to a new version, you may need to delete
-        the database file at the path specified and let it recreate.
-
         Args:
             db_path: Path to the SQLite database file
         """
@@ -50,22 +46,13 @@ class Database:
             autocommit=False, autoflush=False, bind=self.engine
         )
 
-        # Initialize database tables
-        self._initialize_database()
-
-    def _initialize_database(self):
-        """
-        Initialize database tables.
-        
-        Note: For schema changes, it's best to delete the old database file and start fresh.
-        """
-        # Drop existing tables if they exist
-        Base.metadata.drop_all(bind=self.engine)
-        
-        # Create fresh tables
         Base.metadata.create_all(bind=self.engine)
-        
-        print(f"Database initialized at: {self.db_path}")
+
+    def reset(self) -> None:
+        """Recreate the cache tables and discard their contents."""
+        with self.engine.begin() as connection:
+            Base.metadata.drop_all(bind=connection)
+            Base.metadata.create_all(bind=connection)
     
     def get_session(self) -> Session:
         """

@@ -12,8 +12,10 @@ A browser-like tool for LLMs that provides websites in markdown format with grep
 
 ## Installation
 
+Python 3.13 or newer is required. The server uses the MCP Python SDK 2.x.
+
 ```bash
-git clone https://github.com/fredrikangelsen/llm-browser.git
+git clone https://github.com/Quirkyquasar42/llm-browser.git
 cd llm-browser
 uv tool install --editable .
 ```
@@ -28,6 +30,16 @@ llm-browser server
 
 # Specify a custom database location
 llm-browser server --db-path /path/to/your/custom_cache.db
+
+# Serve Streamable HTTP at http://127.0.0.1:8000/mcp
+llm-browser server --transport streamable-http
+```
+
+For an existing editable installation on Windows, reinstall from the checkout
+with its virtual environment's Python to update the SDK.
+
+```powershell
+& '.\.venv\Scripts\python.exe' -m pip install --upgrade -e .
 ```
 
 ### Managing the Cache
@@ -121,29 +133,31 @@ See the `examples` directory for detailed integration examples.
 
 ## Adding to Claude Code
 
-You can add llm-browser as an MCP server to Claude Code:
+Claude Code starts the server over stdio. On Windows, install into a virtual
+environment and register the absolute path to the launcher. Run these commands
+from the checkout.
 
-```bash
-# Start by installing the tool
-git clone https://github.com/fredrikangelsen/llm-browser.git
-cd llm-browser
-uv tool install --editable .
-
-# Add the MCP server to Claude Code
-# Basic syntax (note the -- separator when using flags)
-claude mcp add llm-browser -- llm-browser server
-
-# With custom options (e.g., custom database path)
-claude mcp add llm-browser -s global -- llm-browser server --db-path /custom/path/cache.db
-
-# Verify it was added correctly
-claude mcp list
-
-# Use Claude Code with the browser tool
-claude
+```powershell
+py -3.13 -m venv .venv
+& '.\.venv\Scripts\python.exe' -m pip install --upgrade -e .
+$llmBrowser = (Resolve-Path '.\.venv\Scripts\llm-browser.exe').Path
+$db = Join-Path $PWD.Path 'web_cache.db'
+claude mcp add --transport stdio --scope user llm-browser -- $llmBrowser server --db-path $db
+claude mcp get llm-browser
 ```
 
-The `-s global` flag stores the configuration globally rather than just for the current project.
+Set `$db` to a SQLite filename in an existing directory, or omit `--db-path`
+and its value to use the default cache. Use `--scope local` from the Claude
+project directory to register the server for that project only. If you previously
+registered the same name, remove that entry from its scope before adding it again.
+Use `/mcp` in Claude Code to check the live connection.
+
+If you installed the launcher with `uv tool install --editable .` and it is
+available on `PATH`, you can register it by name.
+
+```bash
+claude mcp add --transport stdio --scope user llm-browser -- llm-browser server
+```
 
 Once added, Claude will have access to web browsing capabilities through these tools:
 - `browse_url`: Fetch and convert webpages to markdown
@@ -152,7 +166,7 @@ Once added, Claude will have access to web browsing capabilities through these t
 - `clear_cache`: Clear the webpage cache
 
 ### MCP Resources
-- [Claude Code: Set up Model Context Protocol (MCP)](https://docs.anthropic.com/en/docs/agents-and-tools/claude-code/tutorials#set-up-model-context-protocol-mcp)
+- [Claude Code MCP documentation](https://code.claude.com/docs/en/mcp)
 - [Model Context Protocol: Server Quickstart](https://modelcontextprotocol.io/quickstart/server)
 
 ## License
